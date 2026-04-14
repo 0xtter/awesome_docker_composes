@@ -1,0 +1,6 @@
+networks:
+
+services:
+  php-server:
+    name: php-server
+    image: php:8.4.19-apache

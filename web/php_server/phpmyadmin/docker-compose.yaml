@@ -1,0 +1,48 @@
+services:
+  # The MariaDB database service
+  db:
+    image: mariadb:10.6
+    container_name: pma-db
+    restart: always
+    environment:
+      # IMPORTANT: Change this password to something secure!
+      MYSQL_ROOT_PASSWORD: your_strong_password
+      # You can optionally create a new database and user on startup
+      MYSQL_DATABASE: mydatabase
+      MYSQL_USER: user
+      MYSQL_PASSWORD: user_password
+    volumes:
+      # This persists the database data on your host machine
+      - db_data:/var/lib/mysql
+    networks:
+      - pma-network
+
+  # The phpMyAdmin service
+  phpmyadmin:
+    image: phpmyadmin
+    container_name: pma-app
+    restart: always
+    depends_on:
+      - db
+    ports:
+      # Access phpMyAdmin from your browser at http://localhost:8080
+      - "8080:80"
+    environment:
+      # This connects phpMyAdmin to the 'db' service defined above
+      PMA_HOST: db
+      # Use the same root password you set for the database service
+      PMA_PASSWORD: your_strong_password
+      # Increase the upload limit for importing larger SQL files
+      UPLOAD_LIMIT: 1G
+    networks:
+      - pma-network
+
+# Define the network for the services to communicate on
+networks:
+  pma-network:
+    driver: bridge
+
+# Define the volume for persistent database storage
+volumes:
+  db_data:
+    driver: local
