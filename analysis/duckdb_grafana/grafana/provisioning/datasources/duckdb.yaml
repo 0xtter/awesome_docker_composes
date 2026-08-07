@@ -1,0 +1,37 @@
+apiVersion: 1
+
+prune: true
+
+datasources:
+  - name: DuckDB
+    uid: duckdb
+    type: motherduck-duckdb-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    version: 1
+
+    jsonData:
+      path: $DUCKDB_DATABASE_PATH
+
+      # Keep the connection pool deliberately small for embedded DuckDB.
+      maxOpenConns: 10
+
+      initSql: |
+        SET home_directory = '/var/lib/grafana';
+        
+        -- INSTALL json;
+        -- LOAD json;
+        
+        -- INSTALL httpfs;
+        -- LOAD httpfs;
+        
+        -- INSTALL inet;
+        -- LOAD inet;
+
+        -- INSTALL duckdb_geoip_rs FROM community;
+        -- LOAD duckdb_geoip_rs;
+
+        -- INSTALL netquack FROM community;
+        -- LOAD netquack;
+

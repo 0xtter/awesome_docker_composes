@@ -1,0 +1,64 @@
+services:
+  duckdb:
+    image: duckdb/duckdb:1.5.4
+    container_name: duckdb-quack
+    restart: unless-stopped
+    entrypoint: ["duckdb"]
+    stdin_open: true
+    tty: true
+    ports:
+      - "127.0.0.1:9494:9494"
+    volumes:
+      - ./logs:/logs
+      - /usr/share/GeoIP:/usr/share/GeoIP:ro
+      - duckdb-data:/data
+    command:
+      - -cmd
+      - "INSTALL quack FROM core;"
+
+      - -cmd
+      - "LOAD quack;"
+
+      - -cmd
+      - |
+        CREATE TABLE IF NOT EXISTS quack_tokens (
+          auth_token VARCHAR PRIMARY KEY,
+          user_name VARCHAR NOT NULL
+        );
+
+      - -cmd
+      - |
+        INSERT OR IGNORE INTO quack_tokens VALUES
+          ('${QUACK_SERVER_TOKEN}', 'grafana'),
+          ('${OTHER_QUACK_TOKEN}', 'other-client');
+
+      - -cmd
+      - |
+        CREATE OR REPLACE MACRO check_token(
+          session_id,
+          client_token,
+          server_token
+        ) AS (
+          EXISTS (
+            SELECT 1
+            FROM quack_tokens
+            WHERE auth_token = client_token
+          )
+        );
+
+      - -cmd
+      - |
+        CALL quack_serve(
+          'quack:0.0.0.0:9494',
+          token := '${QUACK_SERVER_TOKEN}',
+          allow_other_hostname := true,
+          disable_ssl := true
+        );
+
+      - -cmd
+      - "SET GLOBAL quack_authentication_function = 'check_token';"
+
+
+
+volumes:
+  duckdb-data:

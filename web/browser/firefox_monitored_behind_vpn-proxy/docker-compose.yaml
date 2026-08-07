@@ -1,0 +1,75 @@
+services:
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - --api.dashboard=true
+      - --api.insecure=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --log.level=INFO
+    ports:
+      - "443:443"
+      - "8080:8080" # dashboard traefik
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+
+  mitmproxy:
+    image: mitmproxy/mitmproxy:latest
+    container_name: mitmproxy
+    restart: unless-stopped
+    command: >
+      mitmweb
+      --web-host 0.0.0.0
+      --web-port 8081
+      --listen-host 0.0.0.0
+      --listen-port 8080
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.mitm.rule=Host(`mitm.localhost`)
+      - traefik.http.routers.mitm.entrypoints=websecure
+      - traefik.http.routers.mitm.tls=true
+      - traefik.http.services.mitm.loadbalancer.server.port=8081
+    tty: true
+    volumes:
+      - mitmproxy-data:/home/mitmproxy/.mitmproxy
+    networks:
+      - proxy
+
+  firefox:
+    build:
+      context: ./firefox
+      dockerfile: Dockerfile
+    container_name: firefox
+    restart: unless-stopped
+    shm_size: "2gb"
+    environment:
+      - HTTP_PROXY=http://mitmproxy:8080
+      - HTTPS_PROXY=http://mitmproxy:8080
+      - NO_PROXY=localhost,127.0.0.1,mitmproxy,traefik
+    depends_on:
+      - mitmproxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.firefox.rule=Host(`firefox.localhost`)
+      - traefik.http.routers.firefox.entrypoints=websecure
+      - traefik.http.routers.firefox.tls=true
+      - traefik.http.services.firefox.loadbalancer.server.port=5800
+    volumes:
+      - mitmproxy-data:/mitmproxy-certs:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy
+
+volumes:
+  mitmproxy-data:
